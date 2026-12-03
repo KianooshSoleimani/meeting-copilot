@@ -1,0 +1,734 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meeting Copilot</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script>
+  // ?overlay=1 = compact see-through layout for the floating window and the Chrome extension
+  if (new URLSearchParams(location.search).has("overlay")) document.documentElement.classList.add("overlay");
+</script>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --raised: #1d212a; --line: #262b37; --text: #e8eaf0; --muted: #8a90a2;
+    --accent: #6ea8fe; --accent-ink: #0b1220; --me: #9ad29a; --warn: #f2b34b; --err: #ef6b6b; --live: #4cc38a;
+    --fa: "Vazirmatn", "SF Arabic", "Geeza Pro", Tahoma, sans-serif;
+    --en: "Inter", -apple-system, system-ui, sans-serif;
+  }
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) {
+      --bg: #f6f7f9; --panel: #ffffff; --raised: #f0f2f5; --line: #e3e6ec; --text: #1b1e25; --muted: #6b7180;
+      --accent: #2f6fd8; --accent-ink: #ffffff; --me: #2f8a3a; --warn: #b7791f; --err: #c53030; --live: #1f9d63;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; background: var(--bg); color: var(--text); font-family: var(--en); }
+  body { display: flex; flex-direction: column; }
+  main { flex: 1; }
+  button { font: inherit; font-size: 13px; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; cursor: pointer; }
+  button:hover { border-color: var(--muted); }
+  .turnbtn { font-weight: 600; white-space: nowrap; border: 1px solid var(--warn); color: var(--warn); background: transparent; }
+  .turnbtn[aria-pressed="true"] { background: var(--warn); color: #1a1205; box-shadow: 0 0 0 3px color-mix(in srgb, var(--warn) 35%, transparent); }
+  html.turnon body { box-shadow: inset 0 0 0 3px var(--warn); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+
+  /* header */
+  header { display: flex; align-items: center; gap: 12px; padding: 8px 16px; border-bottom: 1px solid var(--line); background: var(--panel); flex-wrap: wrap; }
+  header h1 { font-size: 15px; font-weight: 600; margin: 0; }
+  #status { font-size: 12px; color: var(--muted); }
+  .spacer { flex: 1; }
+  .toggle { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; padding: 6px 10px; }
+  .toggle .sw { width: 30px; height: 17px; border-radius: 9px; background: var(--line); position: relative; transition: background .15s; }
+  .toggle .sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 13px; height: 13px; border-radius: 50%; background: var(--muted); transition: transform .15s, background .15s; }
+  .toggle[aria-pressed="true"] .sw { background: var(--accent); }
+  .toggle[aria-pressed="true"] .sw::after { transform: translateX(13px); background: #fff; }
+  .meters { display: flex; gap: 12px; align-items: center; font-size: 12px; color: var(--muted); }
+  .meter { display: flex; align-items: center; gap: 6px; }
+  .bar { width: 60px; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--muted); transition: width .2s; }
+  .bar.on i { background: var(--accent); }
+  #menuBtn { display: none; }
+
+  /* layout */
+  main { display: grid; grid-template-columns: 250px 1fr 400px; min-height: 0; }
+  #sidebar { border-right: 1px solid var(--line); background: var(--panel); display: flex; flex-direction: column; min-height: 0; }
+  #sidebar .top { padding: 12px; }
+  #sidebar .top button { width: 100%; }
+  #sessions { overflow-y: auto; padding: 0 8px 12px; }
+  .sess { display: block; width: 100%; text-align: left; border: 0; border-radius: 8px; padding: 9px 10px; margin-bottom: 2px; background: transparent; }
+  .sessrow { position: relative; }
+  .sessrow .sess { padding-right: 64px; }
+  .askbtn { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); padding: 5px 11px; font-size: 12px; font-weight: 600; border-radius: 12px;
+            border: 1px solid var(--accent); background: transparent; color: var(--accent); cursor: pointer; }
+  .askbtn:hover { background: var(--accent); color: var(--accent-ink); }
+  .askform textarea { width: 100%; resize: vertical; font: inherit; font-size: 14px; line-height: 1.5; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
+  .askform textarea:focus { outline: none; border-color: var(--accent); }
+  .askbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0 14px; }
+  .chip { padding: 4px 9px; font-size: 12px; border-radius: 12px; }
+  .askcard .q { font-size: 13px; color: var(--text); font-weight: 600; margin-bottom: 2px; }
+  .askcard .when { font-size: 11px; color: var(--muted); margin-bottom: 6px; }
+  .notes h4 { font-size: 13px; margin: 14px 0 4px; color: var(--accent); }
+  .notes ul { margin: 0; padding-inline-start: 18px; }
+  .notes li, .notes p { font-size: 14px; line-height: 1.6; margin: 3px 0; }
+  .notes [dir="rtl"] { font-family: var(--fa); font-size: 15px; line-height: 1.8; }
+  .notes hr { border: 0; border-top: 1px solid var(--line); margin: 12px 0; }
+  .sess:hover { background: var(--raised); }
+  .sess.viewing { background: var(--raised); box-shadow: inset 2px 0 0 var(--accent); }
+  .sess .t { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 6px; }
+  .sess .d { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--live); flex: none; }
+
+  #center { display: grid; grid-template-rows: auto auto 1fr; min-height: 0; }
+  .titlebar { display: flex; align-items: center; gap: 10px; padding: 10px 20px; border-bottom: 1px solid var(--line); }
+  #title { flex: 1; min-width: 0; font: inherit; font-size: 16px; font-weight: 600; color: var(--text); background: transparent; border: 1px solid transparent; border-radius: 6px; padding: 4px 6px; }
+  #title:hover, #title:focus { border-color: var(--line); outline: none; }
+  .badge { font-size: 11px; font-weight: 600; letter-spacing: .04em; padding: 3px 8px; border-radius: 10px; }
+  .badge.live { background: color-mix(in srgb, var(--live) 18%, transparent); color: var(--live); }
+  .badge.past { background: var(--raised); color: var(--muted); }
+  #pastBar { display: none; align-items: center; gap: 10px; padding: 8px 20px; font-size: 13px; color: var(--muted); background: var(--raised); border-bottom: 1px solid var(--line); }
+  #pastBar.show { display: flex; }
+  #feed { overflow-y: auto; padding: 8px 20px 40px; }
+  .row { padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .meta { font-size: 11px; color: var(--muted); margin-bottom: 3px; }
+  .en { font-size: 14px; color: var(--muted); line-height: 1.45; }
+  .fa { unicode-bidi: plaintext; text-align: start; font-family: var(--fa); font-size: 21px; line-height: 1.75; margin-top: 4px; }
+  .fa.pending { font-size: 14px; color: var(--muted); }
+  .fa.draft { opacity: .55; }
+  .row.ghost .en { font-style: italic; }
+  .row.ghost .meta::after { content: " · speaking…"; }
+  .row.me .en { color: var(--me); }
+  .row.tome { border-left: 3px solid var(--warn); padding-left: 10px; background: color-mix(in srgb, var(--warn) 7%, transparent); }
+  .empty { color: var(--muted); font-size: 14px; padding: 30px 0; }
+
+  /* right panel */
+  #right { border-left: 1px solid var(--line); background: var(--panel); display: grid; grid-template-rows: auto 1fr; min-height: 0; }
+  .tabs { display: flex; gap: 4px; padding: 10px 12px 0; border-bottom: 1px solid var(--line); }
+  .tab { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; padding: 8px 10px; color: var(--muted); font-weight: 500; }
+  .tab[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
+  .pane { overflow-y: auto; padding: 14px; display: none; }
+  .pane.show { display: block; }
+  .card { border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin-bottom: 12px; background: var(--bg); }
+  .card.new { border-color: var(--warn); }
+  .card .q { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+  .card .say { font-size: 16px; line-height: 1.5; white-space: pre-wrap; }
+  .card .sayfa { unicode-bidi: plaintext; text-align: start; font-family: var(--fa); font-size: 15px; line-height: 1.7; color: var(--muted); margin-top: 8px; white-space: pre-wrap; }
+  .prep label { display: block; font-size: 13px; font-weight: 600; margin: 4px 0 4px; }
+  .prep .hint { font-size: 12px; color: var(--muted); margin: 0 0 8px; line-height: 1.45; }
+  .prep textarea { width: 100%; resize: vertical; font: inherit; font-size: 13px; line-height: 1.5; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
+  .prep textarea:focus { outline: none; border-color: var(--accent); }
+  .saved { font-size: 11px; color: var(--muted); height: 16px; margin: 4px 0 14px; }
+  .sumbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .sumbar .when { font-size: 12px; color: var(--muted); }
+  #sumBody h4 { font-size: 13px; margin: 14px 0 4px; color: var(--accent); }
+  #sumBody ul { margin: 0; padding-inline-start: 18px; }
+  #sumBody li, #sumBody p { font-size: 14px; line-height: 1.6; margin: 3px 0; }
+  #sumBody [dir="rtl"], #sumBody .rtl { font-family: var(--fa); font-size: 15px; line-height: 1.8; }
+  #sumBody hr { border: 0; border-top: 1px solid var(--line); margin: 16px 0; }
+  #sumBtn { padding: 5px 10px; font-size: 12px; }
+
+  footer { display: flex; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--line); background: var(--panel); flex-wrap: wrap; }
+  footer input { flex: 1; min-width: 180px; padding: 9px 11px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; font-size: 14px; }
+  .toast { color: var(--err); font-size: 13px; padding: 6px 0; }
+
+  #claudeBanner { display: none; margin: 8px 16px 0; font-size: 13px; line-height: 1.45; padding: 8px 12px; border-radius: 8px;
+    color: var(--err); border: 1px solid var(--err); background: color-mix(in srgb, var(--err) 12%, transparent); }
+  #claudeBanner.show { display: block; }
+  #claudeBanner code { font-family: ui-monospace, Menlo, monospace; font-weight: 600; user-select: all; }
+  .ov-only { display: none; }
+
+  /* ---------- overlay: compact glass panel ---------- */
+  html.overlay { --glass: .55;
+    --bg: transparent; --panel: transparent; --raised: rgba(255,255,255,.10); --line: rgba(255,255,255,.16);
+    --text: #ffffff; --muted: rgba(255,255,255,.74); --accent: #8fbcff; --accent-ink: #08101f;
+    --me: #a9e3a9; --warn: #ffc65c; --err: #ff8f8f; --live: #5fe0a0; }
+  html.overlay, html.overlay body { background: transparent; }
+  html.overlay body { background: rgba(14,16,22,var(--glass)); border: 1px solid rgba(255,255,255,.18); border-radius: 14px;
+    overflow: hidden; text-shadow: 0 1px 2px rgba(0,0,0,.75); }
+  html.overlay .ov-only { display: inline-flex; }
+  html.overlay .full-only, html.overlay #menuBtn, html.overlay #sidebar, html.overlay .titlebar, html.overlay #pastBar,
+  html.overlay .tabs, html.overlay #prepPane, html.overlay #sumPane, html.overlay #askPane, html.overlay #sumBtn, html.overlay #tgLive, html.overlay #ask { display: none !important; }
+  html.overlay header { gap: 4px 6px; padding: 6px 8px; flex-wrap: wrap; cursor: grab; user-select: none; -webkit-user-select: none; }
+  html.overlay header h1 { font-size: 13px; }
+  html.overlay #status { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; max-width: 90px; }
+  html.overlay .toggle { white-space: nowrap; }
+  html.overlay #status.quiet { display: none; }
+  html.overlay #claudeBanner { margin: 0 8px 4px; font-size: 12px; padding: 6px 9px; background: rgba(120,20,20,.55); color: #fff; border-color: var(--err); cursor: default; user-select: text; -webkit-user-select: text; }
+  html.overlay .toggle { padding: 3px 6px; font-size: 11px; gap: 5px; background: transparent; border-color: transparent; text-shadow: inherit; }
+  html.overlay .toggle .sw { width: 24px; height: 14px; }
+  html.overlay .toggle .sw::after { width: 10px; height: 10px; }
+  html.overlay .toggle[aria-pressed="true"] .sw::after { transform: translateX(10px); }
+  html.overlay .meters { display: flex; gap: 6px; }
+  html.overlay .meter span { display: none; }
+  html.overlay .bar { width: 26px; height: 4px; }
+  html.overlay #opacity { width: 62px; accent-color: var(--accent); cursor: pointer; }
+  html.overlay .iconbtn { align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0; border-radius: 6px;
+    background: transparent; border-color: transparent; color: var(--muted); font-size: 14px; line-height: 1; text-decoration: none; }
+  html.overlay .iconbtn:hover { background: var(--raised); color: var(--text); }
+  html.overlay main { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; }
+  html.overlay #center { grid-template-rows: 1fr; }
+  html.overlay #feed { padding: 2px 12px 12px; }
+  html.overlay .row { padding: 6px 0; border-bottom-color: rgba(255,255,255,.08); }
+  html.overlay .meta { display: none; }
+  html.overlay .en { font-size: 12px; line-height: 1.35; }
+  html.overlay .fa { font-size: 18px; line-height: 1.6; margin-top: 1px; font-weight: 600; }
+  html.overlay .fa.pending { font-size: 12px; font-weight: 400; }
+  html.overlay .row.tome { background: rgba(255,198,92,.16); border-radius: 0 8px 8px 0; }
+  html.overlay .empty { padding: 14px 0; font-size: 12px; }
+  html.overlay #right { border: 0; border-top: 1px solid var(--line); background: transparent; grid-template-rows: auto 1fr; max-height: 44vh; }
+  html.overlay #ansBar { display: flex; align-items: center; gap: 6px; width: 100%; border: 0; border-radius: 0; background: transparent; padding: 4px 12px; font-size: 11px; color: var(--muted); text-align: left; text-shadow: inherit; }
+  html.overlay #ansBar:hover { color: var(--text); }
+  html.overlay.anshide #answersPane { display: none; }
+  html.overlay #right:not(:has(.card)) { display: none; }
+  html.overlay .pane { padding: 8px 10px; }
+  html.overlay #cards .empty { display: none; }
+  html.overlay .card { background: rgba(0,0,0,.34); border-color: rgba(255,255,255,.16); padding: 8px 10px; margin-bottom: 8px; }
+  html.overlay .card.new { border-color: var(--warn); }
+  html.overlay .card .q { font-size: 11px; margin-bottom: 4px; }
+  html.overlay .card .say { font-size: 14px; line-height: 1.4; }
+  html.overlay .card .sayfa { font-size: 13px; line-height: 1.55; margin-top: 4px; }
+  html.overlay footer { padding: 6px 8px; gap: 6px; flex-wrap: nowrap; }
+  html.overlay footer input { min-width: 0; padding: 6px 8px; font-size: 12px; background: rgba(0,0,0,.30); border-color: var(--line); }
+  html.overlay footer input::placeholder { color: rgba(255,255,255,.55); }
+  html.overlay #suggestLast { padding: 6px 9px; font-size: 12px; white-space: nowrap; text-shadow: none; }
+  html.overlay ::-webkit-scrollbar { width: 6px; }
+  html.overlay ::-webkit-scrollbar-thumb { background: rgba(255,255,255,.25); border-radius: 3px; }
+
+  @media (max-width: 1100px) { main { grid-template-columns: 220px 1fr 340px; } }
+  @media (max-width: 860px) {
+    #menuBtn { display: inline-block; }
+    .meters { display: none; }
+    main { grid-template-columns: 1fr; grid-template-rows: 1fr 45%; }
+    #sidebar { display: none; position: fixed; z-index: 5; top: 52px; bottom: 0; left: 0; width: 270px; box-shadow: 4px 0 20px rgba(0,0,0,.3); }
+    body.menu #sidebar { display: flex; }
+    #right { border-left: 0; border-top: 1px solid var(--line); }
+    .titlebar, #feed { padding-left: 16px; padding-right: 16px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <button id="menuBtn" aria-label="Sessions">☰</button>
+  <h1><span class="full-only">Meeting </span>Copilot</h1>
+  <span id="status">Connecting…</span>
+  <span class="spacer"></span>
+  <button class="toggle" id="tgTranslate" aria-pressed="true" title="Translation of each line into your language"><span class="sw"></span><span class="full-only">Translation</span><span class="ov-only">Translate</span></button>
+  <button class="toggle" id="tgLive" aria-pressed="true" title="On: draft the translation while people are still talking (it changes as they speak). Off: the translation appears once per sentence and stays as it is."><span class="sw"></span>Live preview</button>
+  <button class="toggle" id="tgAuto" aria-pressed="false" title="On: suggest an answer whenever someone asks you something. Off: only during My turn."><span class="sw"></span><span class="full-only">Always answer</span><span class="ov-only">Always</span></button>
+  <button class="turnbtn" id="turnBtn" aria-pressed="false" title="My turn (Alt+Shift+A): suggest what to say now, then answer every new question until you press it again or it stays quiet for a few minutes">▶ My turn</button>
+  <div class="meters" id="meters"></div>
+  <input class="ov-only" id="opacity" type="range" min="5" max="95" value="55" title="How see-through the panel is" aria-label="Panel opacity">
+  <a class="ov-only iconbtn" id="openFull" href="/" target="_blank" title="Open the full view (sessions, Prepare)">⤢</a>
+  <button class="ov-only iconbtn" id="closeOverlay" title="Close this panel" aria-label="Close">✕</button>
+</header>
+<div id="claudeBanner" role="alert"></div>
+<main>
+  <nav id="sidebar">
+    <div class="top"><button class="primary" id="newSession">+ New session</button></div>
+    <div id="sessions"></div>
+  </nav>
+  <section id="center">
+    <div class="titlebar">
+      <input id="title" aria-label="Session title" spellcheck="false">
+      <button id="sumBtn" title="Write the notes of this session: summary, decisions, action items">Summary</button>
+      <span class="badge" id="badge"></span>
+    </div>
+    <div id="pastBar">You're viewing a past session. New speech goes to the live session.
+      <button id="makeLive">Make this the live session</button></div>
+    <div id="feed"></div>
+  </section>
+  <aside id="right">
+    <button class="ov-only" id="ansBar" title="Click to hide or show the suggested answers"></button>
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" data-pane="answersPane" aria-selected="true">Answers</button>
+      <button class="tab" role="tab" data-pane="prepPane" aria-selected="false">Prepare</button>
+      <button class="tab" role="tab" data-pane="sumPane" aria-selected="false">Summary</button>
+      <button class="tab" role="tab" data-pane="askPane" aria-selected="false">Ask</button>
+    </div>
+    <div class="pane show" id="answersPane"><div id="cards"></div></div>
+    <div class="pane prep" id="prepPane">
+      <label for="context">For this meeting</label>
+      <p class="hint">What you worked on, what you built, decisions, numbers, and the questions people may ask you. Add instructions too, e.g. "If they ask about the deadline, say we need two more days."</p>
+      <textarea id="context" rows="14" placeholder="Today I worked on the patient import feature:
+- Users can upload a CSV of patients, we check each row and show errors.
+- Done: upload, validation, error list. Not done: duplicate check (next sprint).
+
+Questions they may ask:
+- Is it ready to test? Yes, on staging since this morning.
+- How long for the duplicate check? About 3 days.
+
+Instructions: keep answers short. Don't promise dates I haven't written here."></textarea>
+      <div class="saved" id="contextSaved"></div>
+      <label for="brief">Work brief</label>
+      <p class="hint">Paste a short summary of your recent work: write it yourself, or use the <b>/meeting-brief</b> skill in Claude Code, which can also send it here by itself. When someone asks about that work, the answer uses it.</p>
+      <textarea id="brief" rows="10" placeholder="Paste a /meeting-brief summary here…"></textarea>
+      <div class="saved" id="briefSaved"></div>
+      <label for="profile">About me (all meetings)</label>
+      <p class="hint">Your role, team, projects and how you like to answer. Used in every session (saved to profile.md).</p>
+      <textarea id="profile" rows="10"></textarea>
+      <div class="saved" id="profileSaved"></div>
+    </div>
+    <div class="pane" id="sumPane">
+      <div class="sumbar">
+        <button class="primary" id="sumGen">Generate summary</button>
+        <button id="sumCopy" hidden>Copy</button>
+        <span class="when" id="sumWhen"></span>
+      </div>
+      <div id="sumBody"><div class="empty">Notes of this session: summary, decisions, your action items, questions you were asked. Your language first, then English.</div></div>
+    </div>
+    <div class="pane" id="askPane">
+      <div class="askform">
+        <textarea id="askBox" rows="3" placeholder="Ask anything about this session, e.g. What did they say about the deadline?"></textarea>
+        <div class="askbar">
+          <button class="primary" id="askGo">Ask</button>
+          <button class="chip" data-q="Summarize this session in a few bullets.">Summarize</button>
+          <button class="chip" data-q="What do I have to do after this meeting? List my tasks in order, with any deadline that was said.">What should I do?</button>
+          <button class="chip" data-q="What was decided in this meeting?">Decisions</button>
+          <button class="chip" data-q="What questions are still open or unclear after this meeting?">Open questions</button>
+        </div>
+      </div>
+      <div id="askCards"></div>
+    </div>
+  </aside>
+</main>
+<footer>
+  <button class="primary" id="suggestLast" title="Suggest an answer to the last line (shortcut: Space)"><span class="full-only">Suggest answer to last line</span><span class="ov-only">Answer</span></button>
+  <input id="box" placeholder="Type a question to get an answer…  (Shift+Enter: add as a spoken line, for testing)">
+  <button id="ask">Suggest</button>
+</footer>
+<script>
+const $ = (id) => document.getElementById(id);
+const OVERLAY = document.documentElement.classList.contains("overlay");
+const feed = $("feed"), cards = $("cards");
+let ws, activeId = null, viewId = null, myName = "me", settings = {};
+let rows = new Map(), answers = new Map(), ghosts = new Map();
+const meters = new Map();
+
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function atBottom() { return feed.scrollHeight - feed.scrollTop - feed.clientHeight < 80; }
+async function api(path, opts = {}) {
+  const r = await fetch(path, { headers: { "Content-Type": "application/json" }, ...opts,
+    body: opts.body ? JSON.stringify(opts.body) : undefined });
+  if (!r.ok) throw new Error(`${r.status} ${path}`);
+  return r.json();
+}
+function fmtDate(iso) {
+  const d = new Date(iso);
+  return d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }) + ", " +
+         d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+}
+
+/* ---------- sessions sidebar ---------- */
+async function loadSessions() {
+  const list = await api("/api/sessions");
+  const box = $("sessions"); box.innerHTML = "";
+  for (const s of list) {
+    const row = el("div", "sessrow");
+    const b = el("button", "sess" + (s.id === viewId ? " viewing" : ""));
+    const t = el("div", "t");
+    if (s.id === activeId) t.append(el("span", "dot"));
+    t.append(el("span", null, s.title));
+    const bits = [fmtDate(s.created), `${s.lines} lines`];
+    if (s.answers) bits.push(`${s.answers} answers`);
+    if (s.asks) bits.push(`${s.asks} asked`);
+    b.append(t, el("div", "d", bits.join(" · ")));
+    b.onclick = () => { openSession(s.id); document.body.classList.remove("menu"); };
+    const ask = el("button", "askbtn", "Ask");
+    ask.title = "Ask a question about this session";
+    ask.onclick = async () => {
+      if (s.id !== viewId) await openSession(s.id);
+      document.body.classList.remove("menu"); showTab("askPane"); $("askBox").focus();
+    };
+    row.append(b, ask); box.append(row);
+  }
+}
+let sessionsTimer;
+function refreshSessionsSoon() { clearTimeout(sessionsTimer); sessionsTimer = setTimeout(loadSessions, 800); }
+
+/* ---------- one session ---------- */
+async function openSession(id) {
+  const s = await api(`/api/sessions/${id}`);
+  viewId = s.id; myName = s.name || myName;
+  rows = new Map(); answers = new Map(); ghosts = new Map();
+  feed.innerHTML = ""; cards.innerHTML = "";
+  $("title").value = s.title;
+  $("context").value = s.context || ""; $("contextSaved").textContent = "";
+  $("brief").value = s.brief || ""; $("briefSaved").textContent = "";
+  if (!s.lines.length) feed.append(el("div", "empty", s.id === activeId ? "Waiting for speech…" : "No lines in this session."));
+  s.lines.forEach(addLine);
+  s.answers.forEach((a) => { answerStart(a, false); renderAnswer(answers.get(a.id), a.text); });
+  document.querySelectorAll(".card.new").forEach((c) => c.classList.remove("new"));
+  if (!s.answers.length) cards.append(el("div", "empty", "Answers appear here when someone asks you something."));
+  summaryText = s.summary || ""; renderSummary(summaryText, s.summary_at);
+  setSummaryBusy(false);
+  asks = new Map(); $("askCards").innerHTML = "";
+  (s.asks || []).forEach((a) => { askStart(a); renderNotes(asks.get(a.id).querySelector(".notes"), a.text || "…"); });
+  askEmpty();
+  updateMode(); loadSessions(); updateAnsBar();
+  feed.scrollTop = feed.scrollHeight;
+}
+
+function updateMode() {
+  const live = viewId === activeId;
+  $("badge").className = "badge " + (live ? "live" : "past");
+  $("badge").textContent = live ? "LIVE" : "PAST";
+  $("pastBar").classList.toggle("show", !live);
+}
+
+function addLine(l) {
+  feed.querySelector(".empty")?.remove();
+  const stick = atBottom();
+  const row = el("div", "row " + l.who + (l.to_me ? " tome" : ""));
+  row.append(el("div", "meta", `${l.t} · ${l.who === "me" ? myName + " (me)" : "Them"}`));
+  row.append(el("div", "en", l.en));
+  if (l.who === "them") {
+    if (l.fa) row.append(el("div", "fa", l.fa));
+    else if (l.fa == null && viewId === activeId && settings.translate) row.append(el("div", "fa pending", "…"));
+  }
+  feed.append(row); rows.set(l.id, row);
+  if (stick) feed.scrollTop = feed.scrollHeight;
+}
+
+function setFa(ev, partial, draft = false) {
+  const stick = atBottom();
+  ev.ids.forEach((id, i) => {
+    const row = rows.get(id); if (!row) return;
+    if (draft && row.dataset.final) return;  // the real translation already started
+    if (!draft) row.dataset.final = "1";
+    let fa = row.querySelector(".fa");
+    if (i !== ev.ids.length - 1) { fa?.remove(); return; }
+    if (!fa) { fa = el("div", "fa"); row.append(fa); }
+    fa.textContent = ev.fa || (partial ? "…" : "—");
+    fa.classList.toggle("pending", partial && !ev.fa);
+    fa.classList.toggle("draft", draft);
+  });
+  if (stick) feed.scrollTop = feed.scrollHeight;
+}
+
+/* live row while someone is still talking (not saved) */
+function ghost(who, en, fa) {
+  let row = ghosts.get(who);
+  if (!row) {
+    feed.querySelector(".empty")?.remove();
+    row = el("div", "row ghost " + who);
+    row.append(el("div", "meta", who === "me" ? myName + " (me)" : "Them"), el("div", "en"), el("div", "fa draft"));
+    ghosts.set(who, row);
+  }
+  const stick = atBottom();
+  feed.append(row);  // keep it last
+  if (en != null) row.querySelector(".en").textContent = en;
+  if (fa != null) row.querySelector(".fa").textContent = fa;
+  if (stick) feed.scrollTop = feed.scrollHeight;
+}
+function dropGhost(who) { ghosts.get(who)?.remove(); ghosts.delete(who); }
+
+/* ---------- summary ---------- */
+let summaryText = "";
+const RTL = /[\u0590-\u08FF]/;  // Hebrew, Arabic, Persian, Urdu…
+function renderSummary(text, when) {
+  const body = $("sumBody"); body.textContent = "";
+  $("sumCopy").hidden = !text;
+  $("sumWhen").textContent = text && when ? "Written " + when : "";
+  $("sumGen").textContent = text ? "Regenerate" : "Generate summary";
+  if (!text) { body.append(el("div", "empty", "Notes of this session: summary, decisions, your action items, questions you were asked. Your language first, then English.")); return; }
+  renderNotes(body, text);
+}
+function renderNotes(body, text) {
+  body.textContent = "";
+  let list = null;
+  for (const raw of text.split("\n")) {
+    const line = raw.trim();
+    if (!line) { list = null; continue; }
+    let node;
+    if (/^=+$/.test(line)) { node = el("hr"); list = null; }
+    else if (line.startsWith("#")) { node = el("h4", null, line.replace(/^#+\s*/, "")); list = null; }
+    else if (/^[-•*]\s+/.test(line)) {
+      if (!list) { list = el("ul"); body.append(list); }
+      node = el("li", null, line.replace(/^[-•*]\s+/, "").replace(/\*\*/g, ""));
+      if (RTL.test(line)) { node.dir = "rtl"; list.dir = "rtl"; }
+      list.append(node); continue;
+    } else { node = el("p", null, line.replace(/\*\*/g, "")); list = null; }
+    if (RTL.test(line)) node.dir = "rtl";
+    body.append(node);
+  }
+}
+function setSummaryBusy(busy) {
+  $("sumGen").disabled = busy; $("sumBtn").disabled = busy;
+  if (busy) { $("sumGen").textContent = "Writing…"; $("sumWhen").textContent = ""; }
+}
+async function generateSummary() {
+  showTab("sumPane");
+  setSummaryBusy(true);
+  try { await api(`/api/sessions/${viewId}/summary`, { method: "POST" }); }
+  catch (e) { setSummaryBusy(false); renderSummary(summaryText); $("sumWhen").textContent = "This session has no lines to summarize yet."; }
+}
+
+/* ---------- questions about a session ---------- */
+let asks = new Map();
+function askEmpty() {
+  if (!$("askCards").children.length)
+    $("askCards").append(el("div", "empty", "Ask about this session: what someone said, what was decided, what you should do. The answer comes in your language, then English, and is saved with the session."));
+}
+function askStart(a) {
+  $("askCards").querySelector(".empty")?.remove();
+  const card = el("div", "card askcard");
+  card.append(el("div", "q", a.question), el("div", "when", a.t), el("div", "notes", "…"));
+  card.dataset.text = "";
+  $("askCards").prepend(card); asks.set(a.id, card);
+}
+async function sendAsk(question) {
+  question = (question || "").trim();
+  if (!question || !viewId) return;
+  $("askGo").disabled = true;
+  try { await api(`/api/sessions/${viewId}/ask`, { method: "POST", body: { question } }); $("askBox").value = ""; }
+  catch (e) { $("askGo").disabled = false; const t = el("div", "empty", "Could not ask: this session has no lines yet."); $("askCards").prepend(t); setTimeout(() => t.remove(), 5000); }
+}
+
+/* ---------- answers ---------- */
+let ansAuto = null;  // last known state of the Answers switch
+function setAnswersHidden(hidden) {
+  document.documentElement.classList.toggle("anshide", hidden);
+  updateAnsBar();
+}
+function updateAnsBar() {
+  const n = cards.querySelectorAll(".card").length;
+  const hidden = document.documentElement.classList.contains("anshide");
+  $("ansBar").textContent = (hidden ? "▸ " : "▾ ") + `Answers (${n})` + (hidden ? " · click to show" : " · click to hide");
+}
+function renderAnswer(card, text) {
+  if (!card) return;
+  const [en, fa] = (text || "").split(/\n\s*---\s*\n?/);
+  card.querySelector(".say").textContent = (en || "…").trim();
+  card.querySelector(".sayfa").textContent = (fa || "").trim();
+}
+function answerStart(a, live = true) {
+  cards.querySelector(".empty")?.remove();
+  document.querySelectorAll(".card.new").forEach((c) => c.classList.remove("new"));
+  const card = el("div", "card new");
+  card.append(el("div", "q", `${a.t} · Q: ${a.question}`), el("div", "say", "…"), el("div", "sayfa"));
+  card.dataset.text = "";
+  cards.prepend(card); answers.set(a.id, card);
+  if (live) { showTab("answersPane"); setAnswersHidden(false); }  // an answer you asked for always shows
+  updateAnsBar();
+}
+
+/* ---------- live events ---------- */
+function meter(ev) {
+  let m = meters.get(ev.source);
+  if (!m) {
+    m = el("div", "meter"); m.append(el("span", null, ev.source === "me" ? "Me" : "Them"));
+    const bar = el("div", "bar"); bar.append(el("i")); m.append(bar);
+    $("meters").append(m); meters.set(ev.source, m);
+  }
+  m.querySelector(".bar i").style.width = Math.max(0, Math.min(100, (ev.db + 70) * 1.6)) + "%";
+  m.querySelector(".bar").classList.toggle("on", ev.active);
+}
+
+function applyState(st) {
+  settings = st.settings;
+  $("tgTranslate").setAttribute("aria-pressed", String(settings.translate));
+  $("tgAuto").setAttribute("aria-pressed", String(settings.always_answer));
+  if (st.turn) setTurn(st.turn);
+  const wantAns = settings.always_answer || turnOn;
+  if (ansAuto !== wantAns) { ansAuto = wantAns; setAnswersHidden(!ansAuto); }  // no answers expected = panel hidden
+  $("tgLive").setAttribute("aria-pressed", String(settings.live_preview));
+  const changed = st.active !== activeId;
+  activeId = st.active;
+  if ("llm_problem" in st) showLlmProblem(st.llm_problem);
+  else if ("claude_problem" in st) showLlmProblem(st.claude_problem);
+  if (changed && viewId) {
+    if (OVERLAY) openSession(activeId);  // the overlay always follows the live session
+    else { updateMode(); loadSessions(); }
+  }
+}
+
+/* ---------- my turn ---------- */
+let turnOn = false, turnLeft = 0, turnTick = null;
+function setTurn(t) {
+  turnOn = !!t.on; turnLeft = t.left || 0;
+  document.documentElement.classList.toggle("turnon", turnOn);
+  $("turnBtn").setAttribute("aria-pressed", String(turnOn));
+  clearInterval(turnTick);
+  const draw = () => {
+    const m = Math.floor(turnLeft / 60), sec = String(turnLeft % 60).padStart(2, "0");
+    $("turnBtn").textContent = turnOn ? `● My turn ${m}:${sec}` : "▶ My turn";
+  };
+  draw();
+  if (turnOn) {
+    setAnswersHidden(false);
+    turnTick = setInterval(() => { turnLeft = Math.max(0, turnLeft - 1); draw(); }, 1000);
+  } else if (settings && !settings.always_answer) setAnswersHidden(true);
+  ansAuto = (settings && settings.always_answer) || turnOn;
+}
+const toggleTurn = () => api("/api/turn", { method: "POST", body: { toggle: true } }).then(setTurn);
+
+function setStatus(text) {
+  $("status").textContent = text;
+  $("status").classList.toggle("quiet", /^(Listening|Ready)/.test(text));  // the overlay hides the normal states
+}
+
+function showLlmProblem(problem) {
+  const b = $("claudeBanner");
+  b.classList.toggle("show", !!problem);
+  b.textContent = "";
+  if (!problem) return;
+  // put the command / key export in a <code> so it is easy to select
+  const m = problem.match(/^(.*run: )(claude auth login)(.*)$/s)
+         || problem.match(/^(.*run: )(agy)(.*)$/s)
+         || problem.match(/^(.*run: )(gemini)(.*)$/s)
+         || problem.match(/^(.*Terminal: )(export GEMINI_API_KEY='\.\.\.')(.*)$/s);
+  if (m) b.append(m[1], el("code", null, m[2]), m[3]); else b.textContent = problem;
+}
+
+function handle(ev) {
+  if (ev.type === "status") { setStatus(ev.text); return; }
+  if (ev.type === "level") { meter(ev); return; }
+  if (ev.type === "state") { applyState(ev); return; }
+  if (ev.type === "turn") { setTurn(ev); return; }
+  if (ev.type === "llm" || ev.type === "claude") { showLlmProblem(ev.problem); return; }
+  if (ev.type === "error") { if ($("claudeBanner").classList.contains("show")) return;  // the banner already says why
+    const t = el("div", "toast", ev.text); feed.append(t); setTimeout(() => t.remove(), 8000); return; }
+  if (ev.type === "session_meta") { refreshSessionsSoon(); return; }
+  if (ev.session !== viewId) { if (ev.type === "line" || ev.type === "answer_done") refreshSessionsSoon(); return; }
+  switch (ev.type) {
+    case "brief": if (document.activeElement !== $("brief")) { $("brief").value = ev.brief || ""; $("briefSaved").textContent = "Brief received"; } break;
+    case "line": {  // keep the live draft translation on screen until the final one arrives
+      const draft = ghosts.get(ev.line.who)?.querySelector(".fa")?.textContent;
+      dropGhost(ev.line.who); addLine(ev.line);
+      if (draft && ev.line.who === "them") setFa({ ids: [ev.line.id], fa: draft }, true, true);
+      refreshSessionsSoon(); break;
+    }
+    case "line_update": { dropGhost(ev.who); const e = rows.get(ev.id)?.querySelector(".en"); if (e) e.textContent = ev.en; break; }
+    case "interim": ghost(ev.who, ev.en, null); break;
+    case "interim_fa": if (ghosts.has(ev.who)) ghost(ev.who, null, ev.fa); break;
+    case "fa_provisional": setFa(ev, true, true); break;
+    case "fa_partial": setFa(ev, true); break;
+    case "fa": setFa(ev, false); break;
+    case "to_me": rows.get(ev.id)?.classList.add("tome"); break;
+    case "answer_start": answerStart(ev.answer); break;
+    case "answer_delta": { const c = answers.get(ev.id); if (c) { c.dataset.text += ev.text; renderAnswer(c, c.dataset.text); } break; }
+    case "answer_done": renderAnswer(answers.get(ev.answer.id), ev.answer.text); refreshSessionsSoon(); break;
+    case "ask_start": askStart(ev.ask); showTab("askPane"); break;
+    case "ask_delta": { const c = asks.get(ev.id); if (c) { c.dataset.text += ev.text; renderNotes(c.querySelector(".notes"), c.dataset.text); } break; }
+    case "ask_done": { const c = asks.get(ev.ask.id); if (c) renderNotes(c.querySelector(".notes"), ev.ask.text); $("askGo").disabled = false; refreshSessionsSoon(); break; }
+    case "summary_start": summaryText = ""; setSummaryBusy(true); $("sumBody").textContent = ""; break;
+    case "summary_delta": summaryText += ev.text; renderSummary(summaryText); setSummaryBusy(true); break;
+    case "summary_done":
+      setSummaryBusy(false);
+      summaryText = ev.summary || ""; renderSummary(summaryText, ev.summary_at);
+      if (ev.error) $("sumWhen").textContent = "Could not write the summary: " + ev.error;
+      break;
+  }
+}
+
+function connect() {
+  ws = new WebSocket(`ws://${location.host}/ws`);
+  ws.onopen = async () => {
+    const st = await api("/api/state");
+    myName = st.name; applyState(st);
+    await openSession(OVERLAY ? st.active : (viewId || st.active));
+  };
+  ws.onmessage = (m) => handle(JSON.parse(m.data));
+  ws.onclose = () => { setStatus("Disconnected — retrying…"); setTimeout(connect, 1500); };
+}
+const send = (o) => ws?.readyState === 1 && ws.send(JSON.stringify(o));
+
+/* ---------- controls ---------- */
+function showTab(id) {
+  document.querySelectorAll(".tab").forEach((t) => t.setAttribute("aria-selected", String(t.dataset.pane === id)));
+  document.querySelectorAll(".pane").forEach((p) => p.classList.toggle("show", p.id === id));
+}
+document.querySelectorAll(".tab").forEach((t) => t.onclick = () => showTab(t.dataset.pane));
+
+function toggleSetting(key) {
+  api("/api/settings", { method: "POST", body: { [key]: !settings[key] } })
+    .then((s) => applyState({ settings: s, active: activeId }));
+}
+$("askGo").onclick = () => sendAsk($("askBox").value);
+$("askBox").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendAsk($("askBox").value); } });
+document.querySelectorAll(".chip").forEach((c) => c.onclick = () => sendAsk(c.dataset.q));
+$("sumGen").onclick = generateSummary;
+$("sumBtn").onclick = () => { if (summaryText) showTab("sumPane"); else generateSummary(); };
+$("sumCopy").onclick = async () => {
+  try { await navigator.clipboard.writeText(summaryText); $("sumCopy").textContent = "Copied"; }
+  catch { $("sumCopy").textContent = "Copy failed"; }
+  setTimeout(() => $("sumCopy").textContent = "Copy", 1500);
+};
+$("tgTranslate").onclick = () => toggleSetting("translate");
+$("tgAuto").onclick = () => toggleSetting("always_answer");
+$("turnBtn").onclick = toggleTurn;
+$("ansBar").onclick = () => setAnswersHidden(!document.documentElement.classList.contains("anshide"));
+$("tgLive").onclick = () => toggleSetting("live_preview");
+
+$("newSession").onclick = async () => {
+  const s = await api("/api/sessions", { method: "POST", body: {} });
+  activeId = s.id; await openSession(s.id);
+  document.body.classList.remove("menu");
+  showTab("prepPane"); $("context").focus();
+};
+$("makeLive").onclick = async () => { await api(`/api/sessions/${viewId}/activate`, { method: "POST" }); activeId = viewId; updateMode(); loadSessions(); };
+$("menuBtn").onclick = () => document.body.classList.toggle("menu");
+
+$("title").addEventListener("change", () => api(`/api/sessions/${viewId}`, { method: "PATCH", body: { title: $("title").value } }).then(loadSessions));
+$("title").addEventListener("keydown", (e) => { if (e.key === "Enter") e.target.blur(); });
+
+function autosave(input, savedEl, save) {
+  let t;
+  input.addEventListener("input", () => {
+    savedEl.textContent = "Editing…"; clearTimeout(t);
+    const sid = viewId, v = input.value;  // save what was typed, to the session it was typed in
+    t = setTimeout(async () => {
+      try { await save(v, sid); savedEl.textContent = "Saved"; } catch (e) { savedEl.textContent = "Not saved: " + e.message; }
+    }, 700);
+  });
+}
+autosave($("context"), $("contextSaved"), (v, sid) => api(`/api/sessions/${sid}`, { method: "PATCH", body: { context: v } }));
+autosave($("brief"), $("briefSaved"), (v, sid) => api(`/api/sessions/${sid}`, { method: "PATCH", body: { brief: v } }));
+autosave($("profile"), $("profileSaved"), (v) => api("/api/profile", { method: "PUT", body: { text: v } }));
+api("/api/profile").then((p) => $("profile").value = p.text);
+
+$("suggestLast").onclick = () => send({ type: "suggest", session: viewId });
+$("ask").onclick = () => { const t = $("box").value.trim(); if (t) { send({ type: "suggest", session: viewId, text: t }); $("box").value = ""; } };
+$("box").addEventListener("keydown", (e) => {
+  if (e.key !== "Enter") return;
+  const t = $("box").value.trim(); if (!t) return;
+  send(e.shiftKey ? { type: "say", who: "them", text: t } : { type: "suggest", session: viewId, text: t });
+  $("box").value = ""; e.preventDefault();
+});
+document.addEventListener("keydown", (e) => {
+  const typing = ["INPUT", "TEXTAREA"].includes(document.activeElement?.tagName);
+  if (e.code === "Space" && !typing) { e.preventDefault(); send({ type: "suggest", session: viewId }); }
+  if (e.altKey && e.shiftKey && e.code === "KeyA") { e.preventDefault(); toggleTurn(); }
+});
+
+/* ---------- overlay controls ---------- */
+if (OVERLAY) {
+  $("box").placeholder = "Ask for an answer…";
+  const setGlass = (v) => {
+    document.documentElement.style.setProperty("--glass", String(v / 100));
+    // the Chrome extension blurs the page behind the panel: less opaque = less blur
+    window.parent.postMessage({ source: "meeting-copilot", action: "glass", value: v / 100 }, "*");
+  };
+  let saved = null;
+  try { saved = localStorage.getItem("mc-glass"); } catch {}
+  if (saved) $("opacity").value = saved;
+  setGlass($("opacity").value);
+  $("opacity").addEventListener("input", (e) => {
+    setGlass(e.target.value);
+    try { localStorage.setItem("mc-glass", e.target.value); } catch {}
+  });
+  $("closeOverlay").onclick = () => {
+    if (window.pywebview?.api?.close) window.pywebview.api.close();            // floating desktop window
+    else window.parent.postMessage({ source: "meeting-copilot", action: "close" }, "*");  // Chrome extension
+  };
+  // floating window: drag it by the top strip (not by the controls inside it)
+  document.querySelector("header").addEventListener("mousedown", (e) => {
+    if (e.button !== 0 || e.target.closest("button, input, a")) return;
+    if (window.pywebview?.api?.drag) { e.preventDefault(); window.pywebview.api.drag(); }
+  });
+}
+connect();
+</script>
+</body>
+</html>

@@ -1,0 +1,33 @@
+[project]
+name = "meeting-copilot"
+version = "0.1.0"
+description = "Live meeting translation and suggested answers, with the AI of your choice"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [
+    { name = "Kianoosh Soleimani" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "aiohttp>=3.14.5",
+    "numpy>=2.5.4",
+    "sounddevice>=0.5.6",
+    "pywebview>=6.2.1",
+    # AI providers (all optional at runtime; only the one in config.toml is used)
+    "anthropic>=1.0.0",
+    "openai>=2.0.0",
+    "google-genai>=3.6.1",
+    "claude-agent-sdk>=0.2.168",
+    # Speech recognition: Apple Silicon GPU on M-series Macs, faster-whisper everywhere else
+    "parakeet-mlx>=0.7.0; sys_platform == 'darwin' and platform_machine == 'arm64'",
+    "mlx-whisper>=0.4.3; sys_platform == 'darwin' and platform_machine == 'arm64'",
+    "faster-whisper>=1.2.0; sys_platform != 'darwin' or platform_machine != 'arm64'",
+]
+
+[project.scripts]
+meeting-copilot = "meeting_copilot:main"
+
+[build-system]
+requires = ["uv_build>=0.12.23,<0.14.0"]
+build-backend = "uv_build"

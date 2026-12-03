@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Meeting Copilot</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="panel.css">
+</head>
+<body>
+<header>
+  <h1>Copilot</h1>
+  <span id="status"></span>
+  <span class="spacer"></span>
+  <button class="toggle" id="tgTranslate" aria-pressed="true" title="Translation of each line into your language"><span class="sw"></span>Translate</button>
+  <button class="toggle" id="tgAuto" aria-pressed="false" title="On: suggest an answer whenever someone asks you something. Off: only during My turn."><span class="sw"></span>Always</button>
+  <button class="iconbtn" id="micBtn" aria-pressed="false" title="Follow Google Meet's microphone: unmute = My turn on, mute = off">🎙</button>
+  <div class="meters" id="meters"></div>
+  <input id="opacity" type="range" min="5" max="95" value="55" title="How see-through the panel is" aria-label="Panel opacity">
+  <button class="iconbtn" id="briefBtn" title="Work brief: paste a summary of your recent work" aria-label="Work brief">📋</button>
+  <a class="iconbtn" id="openFull" href="http://127.0.0.1:8765/" target="_blank" rel="noopener" title="Open the full view (sessions, Prepare)">⤢</a>
+  <button class="iconbtn" id="closeOverlay" title="Hide this panel" aria-label="Close">✕</button>
+</header>
+<div id="claudeBanner" role="alert"></div>
+<div id="wait">
+  <b>Meeting Copilot is not running</b>
+  Start it in Terminal, and this panel connects by itself:
+  <code>cd meeting-copilot && uv run meeting-copilot --no-browser</code>
+</div>
+<section id="briefPane" hidden>
+  <div class="briefhead"><b>Work brief</b><span id="briefState"></span></div>
+  <textarea id="briefText" placeholder="Paste a summary of your recent work (for example from the /meeting-brief skill). Answers about that work will use it."></textarea>
+  <div class="briefbar"><button class="primary" id="briefSave">Save</button><button id="briefClear">Clear</button><button id="briefClose">Close</button></div>
+</section>
+<main id="app" hidden>
+  <div id="feed"></div>
+  <button id="ansBar" title="Click to hide or show the suggested answers" hidden></button>
+  <div id="cards"></div>
+</main>
+<footer id="foot" hidden>
+  <button class="turnbtn" id="turnBtn" aria-pressed="false" title="My turn (Alt+Shift+A): suggest what to say now, then answer each new question until you press it again or it is quiet for a few minutes">▶ My turn</button>
+  <button class="primary" id="suggestLast" title="Suggest an answer to the last line">Answer</button>
+  <input id="box" placeholder="Ask for an answer…">
+</footer>
+<script src="panel.js"></script>
+</body>
+</html>

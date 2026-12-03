@@ -1,0 +1,74 @@
+# Meeting Copilot settings. Copy to config.toml (the app does this on first run) and edit.
+# Keys are never written here: they are read from environment variables (see README).
+
+[me]
+name = "Your Name"            # used to notice questions aimed at you
+aliases = []                  # nicknames people use, e.g. ["Alex", "Al"]
+language = "Persian"          # the language to translate into: "Spanish", "Arabic", "Turkish", ...
+
+[llm]
+# Which AI to use. One of:
+#   claude-code   Claude subscription, through the `claude` CLI (claude auth login)
+#   anthropic     Anthropic API key        -> env ANTHROPIC_API_KEY
+#   chatgpt       ChatGPT subscription, through the `codex` CLI (codex login)
+#   openai        OpenAI API key           -> env OPENAI_API_KEY
+#   gemini        Google AI Studio key     -> env GEMINI_API_KEY
+#   antigravity   Google account, through the `agy` CLI
+#   openrouter    OpenRouter key           -> env OPENROUTER_API_KEY   (set model)
+#   groq          Groq key                 -> env GROQ_API_KEY         (set model)
+#   deepseek      DeepSeek key             -> env DEEPSEEK_API_KEY
+#   mistral       Mistral key              -> env MISTRAL_API_KEY
+#   ollama        a local model with Ollama (no key, set model)
+#   lmstudio      a local model with LM Studio (no key, set model)
+#   openai-compatible  any other OpenAI-style API (set base_url and model)
+provider = "claude-code"
+
+# One model for everything (optional; each provider has sensible defaults):
+# model = "gpt-5-mini"
+# Or a fast model for translation and a smarter one for answers and notes:
+# translate_model = "haiku"
+# answer_model = "sonnet"
+# summary_model = "sonnet"
+# ask_model = "sonnet"
+
+# Only for openai-compatible (or to override a preset):
+# base_url = "https://my-server.example.com/v1"
+# api_key_env = "MY_SERVICE_API_KEY"     # name of the environment variable holding the key
+# reasoning_effort = "minimal"           # OpenAI reasoning models only
+
+# "minimal" keeps the model from thinking long: fastest answers.
+translate_thinking = "minimal"
+answer_thinking = "minimal"
+summary_thinking = "low"
+ask_thinking = "minimal"
+
+always_answer = false         # true = suggest an answer whenever someone asks you; false = only during "My turn"
+live_preview = false          # draft the translation while people are still talking (more AI calls)
+parallel = 3                  # translations that may run at the same time
+
+[answers]
+# "My turn" (button / Alt+Shift+A) turns itself off after this many minutes without a new question.
+turn_minutes = 3
+
+[stt]
+# "auto" = Parakeet on Apple Silicon Macs, faster-whisper "small.en" elsewhere.
+# Others: "base.en" (faster, less accurate), "medium.en", "distil-large-v3" (better, needs more CPU/GPU),
+#         "mlx-community/whisper-large-v3-turbo" (Apple Silicon).
+model = "auto"
+glossary = ""                 # names and terms to help recognition (Whisper models), e.g. "Kubernetes, Acme, sprint"
+
+[audio]
+them_device = ""              # input that hears the meeting ("" = system default mic); see --list-devices
+me_device = ""                # optional: your own mic, transcribed for context only
+silence_ms = 400
+max_segment_s = 12
+soft_segment_s = 6
+breath_ms = 150
+max_open_words = 12
+continue_s = 1.5
+partial_every_s = 1.0
+early_ms = 200
+
+[ui]
+port = 8765
+open_browser = true

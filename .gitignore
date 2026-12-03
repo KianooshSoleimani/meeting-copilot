@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+.venv
+
+# Your own settings and data: never commit these
+config.toml
+profile.md
+data/
+transcripts/
+.env
+.env.*
+*.env
+
+# OS
+.DS_Store

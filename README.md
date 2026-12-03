@@ -10,6 +10,10 @@ meeting audio ─▶ speech recognition (on your computer) ─▶ your AI ─▶
                                                               OpenRouter, Groq, Ollama, ...
 ```
 
+![Meeting Copilot: live Persian translation of an English meeting, with a suggested answer on the right](docs/screenshot.png)
+
+*A demo meeting: every line is translated as it is spoken, and when someone asks "Sam" a question, a ready answer appears on the right (in English to say, with the translation below).*
+
 ## Why this exists
 
 Working in English as a second language, the hard part of a meeting is not the vocabulary. It is keeping up

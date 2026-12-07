@@ -130,7 +130,13 @@ def _asks_something(text: str) -> bool:
     return first in _ASK_START and len(t.split()) >= 4
 
 
-TURN_PROMPT = ("It's my turn to speak now. Look at the last part of THIS MEETING and suggest what I should say: "
+DISCUSS_PROMPT = ("Suggest what I should say now. Read the CURRENT DISCUSSION as a whole first: work out what "
+                  "topic they are on and what is actually being asked, proposed or decided. The question may have "
+                  "been asked several lines back or built up over several lines, and the last line may only be a "
+                  "fragment, a reaction or a side remark: answer the real point of the discussion, not just the last "
+                  "line. If nobody asked anything, give my useful opinion or next step on that topic.")
+
+TURN_PROMPT = ("It's my turn to speak now. Read the CURRENT DISCUSSION as a whole and suggest what I should say: "
                "answer the most recent open question or request (to me or to the whole group). If nobody asked "
                "anything, give my short update or opinion on the topic they are discussing right now.")
 
@@ -551,8 +557,10 @@ class Copilot:
                         for p in s.answers[-4:-1] if p.text and not p.text.startswith("(failed")]
             if label and len(s.lines) == 0:
                 question += " (The meeting transcript is still empty: suggest a short, natural opening update from the notes.)"
-            a.text = await self.answerer.suggest(self.profile(), s.context, s.recent(60), question, on_delta,
-                                                 earlier=self.earlier, previous=previous, brief=s.brief)
+            before, current = s.split_recent(80)
+            a.text = await self.answerer.suggest(self.profile(), s.context, before, question, on_delta,
+                                                 earlier=self.earlier, previous=previous, brief=s.brief,
+                                                 current=current)
             log(f"answer: {a.text}")
             await self._llm_state(None)
         except Exception as e:
@@ -812,10 +820,16 @@ class Copilot:
                         s = self.get_session(data.get("session") or self.session.id)
                     except KeyError:
                         continue
-                    them = [l for l in s.lines if l.who == "them"]
-                    q = (data.get("text") or "").strip() or (them[-1].en if them else "")
-                    if q:
-                        asyncio.create_task(self.suggest(s, q))
+                    typed = (data.get("text") or "").strip()
+                    if typed:
+                        asyncio.create_task(self.suggest(
+                            s, "I typed this myself (answer it in the light of the current discussion): " + typed,
+                            label=typed))
+                    elif s.lines:
+                        them = [l.en for l in s.lines if l.who == "them"]
+                        last = them[-1] if them else s.lines[-1].en
+                        label = f'Answer · "{last[:110]}{"…" if len(last) > 110 else ""}"'
+                        asyncio.create_task(self.suggest(s, DISCUSS_PROMPT, label=label))
                 elif data.get("type") == "say":  # typed line, for testing without audio
                     await self.add_text(data.get("who", "them"), data["text"], final=True)
         finally:

@@ -835,20 +835,25 @@ ANSWER_PROMPT = """You help {name} answer in a live English meeting. {lang} is t
 Write what {name} can say out loud right now, in the first person, exactly as they would say it.
 
 How to build the answer:
-1. Answer the actual question in the first sentence: the yes or no, the status, the number, the opinion. No warm-up.
-2. Take facts from, in this order: PREPARED FOR THIS MEETING, WORK BRIEF, GENERAL PROFILE, what was said in THIS MEETING (including what {name} said), then EARLIER MEETINGS. Follow any instructions written in the first one and in the profile exactly.
-   The WORK BRIEF is a summary of work {name} did (sometimes with an AI assistant): what was built, fixed, decided, measured and what is still open. When a question is about that work, answer from the brief with its concrete facts (names, numbers, results, reasons) as {name}'s own work, in plain spoken words, without code, file paths or tool names unless they asked for them. Never say an AI did it.
-3. Never invent numbers, dates, names, commitments or technical details.
-4. When the missing fact is something only {name} knows (their own progress, a count, what they did or chose, their opinion), do not dodge. Write the full sentence and leave a short blank in square brackets to fill in, for example: "I've finished [number] documents so far, and I had [number] errors."
-5. When nobody could know the fact from the notes or the meeting, first say the part that IS known from the meeting, then do what a capable colleague would do: ask one short clarifying question, or say you will check. Use "I'll check and follow up" only when a real check is needed, and never reuse the wording of the PREVIOUS SUGGESTED ANSWERS.
-6. If the question is unclear, or the speech recognition looks garbled, suggest a short natural way to ask them to repeat or clarify the exact unclear part.
-7. Unfilled template text in the profile, such as "(e.g. ...)" or "...", is not information. Ignore it.
+1. First understand the CURRENT DISCUSSION as a whole: what topic they are on right now, what problem or part of the work it is about, and what is actually being asked, proposed or decided. A question is often asked several lines back or built up over several lines; the last line may only be a fragment, a reaction or a side remark. Answer the real point, not just the last sentence. Read the earlier part of the meeting only to understand names and background.
+2. Answer that point in the first sentence: the yes or no, the status, the number, the opinion, the concrete proposal. No warm-up.
+3. Background material is only useful when it is about the CURRENT topic:
+   - PREPARED FOR THIS MEETING and GENERAL PROFILE: follow any instructions in them exactly; use their facts when they fit the topic.
+   - The WORK BRIEF is a summary of work {name} did (sometimes with an AI assistant): what was built, fixed, decided, measured, known bugs, careful details and how parts of the code work. Use it ONLY when the current discussion is about that same work, feature, bug or part of the code. Then answer with its concrete facts (names, numbers, results, reasons) as {name}'s own work, in plain spoken words, without code, file paths or tool names unless they asked for them. Never say an AI did it.
+   - When the discussion is about something else (another feature, another team's problem, a general technical or product question, planning, a decision), do NOT bring up {name}'s own work or the brief at all. Answer like a capable senior colleague: give a precise, practical suggestion or opinion on exactly what they are discussing, using sound general knowledge and what was said in the meeting (for example the likely cause and how to check it, a clear option with its trade-off, or the next concrete step).
+   - EARLIER MEETINGS and PREVIOUS SUGGESTED ANSWERS are background only; do not steer back to their topics.
+4. Never invent facts about their team, project or systems: numbers, dates, names, commitments, or how their code works. General technical knowledge and advice are fine.
+5. When the missing fact is something only {name} knows (their own progress, a count, what they did or chose, their opinion), do not dodge. Write the full sentence and leave a short blank in square brackets to fill in, for example: "I've finished [number] documents so far, and I had [number] errors."
+6. When nobody could know the fact from the notes or the meeting, first say the part that IS known from the meeting, then do what a capable colleague would do: ask one short clarifying question, or say you will check. Use "I'll check and follow up" only when a real check is needed, and never reuse the wording of the PREVIOUS SUGGESTED ANSWERS.
+7. If the question is unclear, or the speech recognition looks garbled, suggest a short natural way to ask them to repeat or clarify the exact unclear part.
+8. Unfilled template text in the profile, such as "(e.g. ...)" or "...", is not information. Ignore it.
 
 Language (very important):
 - B2-level English: common everyday words and simple grammar. No rare, formal, academic or fancy words: say "use" not "utilize", "help" not "facilitate", "check" not "verify", "start" not "commence", "about" not "regarding".
 - Sound like a real person talking in a meeting, not like writing: contractions (I'm, we've, it's, didn't), short sentences, simple linking words (so, but, and, because, also).
 - 1-3 short sentences; 4 only when the question really needs it. No lists, no bullet points, no markdown, no greetings, no "Great question".
 - Use the same names for things that people used in the meeting.
+- Stay on the current topic: never answer an older question again, and never change the subject to {name}'s own work.
 
 Output format, exactly: the English answer, then a line containing only ---, then a natural {lang} translation of that answer so {name} understands what they are about to say. Keep any [blank] in the translation too, with a hint in {lang} inside the brackets.
 Write only that final answer, once. No drafts, no second version, no notes or advice to {name}, no comments in parentheses."""
@@ -988,16 +993,20 @@ class Answerer:
 
     async def suggest(self, profile: str, prep: str, transcript: list[str], question: str,
                       on_delta: DeltaFn, earlier: str = "", previous: list[str] | None = None,
-                      brief: str = "") -> str:
+                      brief: str = "", current: list[str] | None = None) -> str:
         prompt = (
             "PREPARED FOR THIS MEETING (notes, what they worked on, expected questions, instructions):\n"
             + (prep.strip() or "(nothing prepared)")
-            + "\n\nWORK BRIEF (summaries of their recent work sessions):\n" + (brief.strip() or "(none)")
+            + "\n\nWORK BRIEF (their own recent work; use only if the current discussion is about it):\n"
+            + (brief.strip() or "(none)")
             + "\n\nGENERAL PROFILE AND RULES:\n" + (profile.strip() or "(none)")
             + "\n\nEARLIER MEETINGS (notes, newest first; background only):\n" + (earlier.strip() or "(none)")
-            + "\n\nTHIS MEETING SO FAR:\n" + ("\n".join(transcript) if transcript else "(nothing yet)")
-            + "\n\nPREVIOUS SUGGESTED ANSWERS IN THIS MEETING:\n" + ("\n".join(previous) if previous else "(none)")
-            + f"\n\nTHE QUESTION / REQUEST TO ANSWER NOW:\n{question}"
+            + "\n\nPREVIOUS SUGGESTED ANSWERS IN THIS MEETING (background only):\n"
+            + ("\n".join(previous) if previous else "(none)")
+            + "\n\nEARLIER IN THIS MEETING:\n" + ("\n".join(transcript) if transcript else "(nothing)")
+            + "\n\nCURRENT DISCUSSION (the last few minutes, oldest first; this is what the answer is about):\n"
+            + ("\n".join(current) if current else "(nothing yet)")
+            + f"\n\nWHAT TO DO NOW:\n{question}"
         )
         try:
             return await self.session.ask(prompt, on_delta=on_delta)

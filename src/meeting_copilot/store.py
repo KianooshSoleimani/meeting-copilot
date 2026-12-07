@@ -92,6 +92,33 @@ class Session:
     def label(self, who: str) -> str:
         return f"{self.name} (me)" if who == "me" else "Them"
 
+    def split_recent(self, n: int, seconds: int = 180, min_lines: int = 6, max_lines: int = 30) -> tuple[list[str], list[str]]:
+        """The last n lines, split into (earlier, current discussion).
+        The current discussion is what was said in the last `seconds` before the newest line,
+        at least `min_lines` and at most `max_lines` lines, so an answer sees the whole topic
+        and not just the last sentence."""
+        src = self.lines[-n:]
+        if not src:
+            return [], []
+
+        def secs(t: str) -> int | None:
+            try:
+                h, m, s = (int(x) for x in t.split(":")[:3])
+                return h * 3600 + m * 60 + s
+            except ValueError:
+                return None
+
+        end = secs(src[-1].t)
+        k = 0
+        for i in range(len(src) - 1, -1, -1):
+            t = secs(src[i].t)
+            if end is None or t is None or (end - t) % 86400 > seconds:
+                break
+            k += 1
+        k = max(min(k, max_lines), min(min_lines, len(src)))
+        fmt = lambda ls: [f"{self.label(l.who)}: {l.en}" for l in ls]
+        return fmt(src[:-k]), fmt(src[-k:])
+
     def recent(self, n: int, before_id: int | None = None) -> list[str]:
         src = [l for l in self.lines if before_id is None or l.id < before_id]
         return [f"{self.label(l.who)}: {l.en}" for l in src[-n:]]

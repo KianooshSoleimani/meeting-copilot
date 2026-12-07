@@ -60,6 +60,8 @@ glossary = ""                 # names and terms to help recognition (Whisper mod
 [audio]
 them_device = ""              # input that hears the meeting ("" = system default mic); see --list-devices
 me_device = ""                # optional: your own mic, transcribed for context only
+echo_filter = true            # with laptop speakers: drop mic lines that only repeat the meeting audio
+echo_share = 0.6              # how much of a mic line must match the meeting audio to count as echo
 silence_ms = 400
 max_segment_s = 12
 soft_segment_s = 6

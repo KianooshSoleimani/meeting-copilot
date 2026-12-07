@@ -145,6 +145,16 @@ def _norm(text: str) -> str:
     return " ".join("".join(c for c in text.lower() if c.isalnum() or c.isspace()).split())
 
 
+def _echo_share(mine: str, heard: str) -> float:
+    """How much of a mic sentence was also heard from the meeting (0..1): high = the mic
+    only picked up the speakers, not you."""
+    words = [w for w in _norm(mine).split() if len(w) > 1 or w.isdigit()]
+    if not words:
+        return 1.0
+    pool = set(_norm(heard).split())
+    return sum(w in pool for w in words) / len(words)
+
+
 def _is_complete(text: str) -> bool:
     """Ends like a finished sentence, or is long enough to translate anyway."""
     t = text.rstrip().rstrip('"\')')
@@ -229,6 +239,12 @@ class Copilot:
         self.turn_until = 0.0
         self.silence_s = audio.get("silence_ms", 400) / 1000
         self.last_end: dict[str, float] = {}  # when the speaker last stopped talking, per source
+        # Echo filter for laptop speakers: the mic also hears the meeting. A mic sentence that
+        # repeats what the meeting audio said a moment ago is dropped instead of shown as yours.
+        self.echo_filter = bool(audio.get("echo_filter", True)) and bool(audio.get("me_device"))
+        self.echo_share = float(audio.get("echo_share", 0.6))
+        self.them_heard: list[tuple[float, str]] = []  # (time, text) from the meeting audio
+        self.them_pending = 0  # meeting-audio segments not transcribed yet
         # Live preview while someone talks.
         self.partial_every_s = audio.get("partial_every_s", 1.5)
         self.seg_done: dict[str, int] = {}  # number of the last segment that ended, per source
@@ -316,15 +332,22 @@ class Copilot:
                 continue
             finally:
                 self.stt_busy = False
+                if source == "them":
+                    self.them_pending = max(0, self.them_pending - 1)
             if not text:
                 if source in self.open:
                     self._arm(source)  # it was noise; resume the countdown
                 continue
             log(f"{source} ({len(audio)/16000:.1f}s audio, stt {time.monotonic()-t0:.1f}s): {text}")
-            await self.add_text(source, text)
+            if source == "me" and self.echo_filter:
+                asyncio.create_task(self._mine_or_echo(text))
+            else:
+                await self.add_text(source, text)
 
     async def add_text(self, who: str, text: str, final: bool = False) -> None:
         s = self.session
+        if who == "them":
+            self.them_heard.append((time.monotonic(), text))
         line = self.open.get(who)
         if line:
             line.en = _join(line.en, text)
@@ -343,10 +366,27 @@ class Copilot:
             if who == "them":
                 asyncio.create_task(self._provisional(s, line))
 
+    async def _mine_or_echo(self, text: str) -> None:
+        """A mic sentence: wait until the meeting audio of the same moment is transcribed, then
+        drop it if it only repeats that (speaker echo); otherwise it is yours."""
+        t0 = time.monotonic()
+        while time.monotonic() - t0 < 6 and (self.them_pending or self.speaking.get("them")):
+            await asyncio.sleep(0.1)
+        now = time.monotonic()
+        self.them_heard = [(t, x) for t, x in self.them_heard if now - t < 30]
+        heard = " ".join(x for t, x in self.them_heard if now - t < 20)
+        share = _echo_share(text, heard)
+        if share >= self.echo_share:
+            log(f"echo dropped ({share:.0%} heard from the meeting): {text}")
+            return
+        await self.add_text("me", text)
+
     def _segment_ready(self, who: str, audio: np.ndarray, seg_no: int = 0, early_ok: bool = False) -> None:
         self.last_end[who] = time.monotonic() - self.silence_s  # the segment ended after this much silence
         self.seg_done[who] = self.seg_done.get(who, 0) + 1
         self.speaking[who] = False  # add_text will arm the timer once it is transcribed
+        if who == "them":
+            self.them_pending += 1
         self.segments.put_nowait((who, audio, seg_no, early_ok))
 
     def _arm(self, who: str) -> None:

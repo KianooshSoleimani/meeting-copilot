@@ -139,12 +139,17 @@ Speech recognition keeps working without an AI.
 
 ## Hear the other people
 
-- **Laptop speakers:** the default microphone hears everyone. Nothing to set.
-- **Headphones (recommended):** your mic only hears you, so send the meeting sound to the app too.
-  - **macOS:** install [BlackHole](https://github.com/ExistentialAudio/BlackHole) (`brew install blackhole-2ch`),
-    create a *Multi-Output Device* in Audio MIDI Setup with your headphones + BlackHole, choose it as the
-    speaker in your meeting app, then run
+- **Simplest:** the default microphone hears everyone. Nothing to set, but every line counts as
+  "them", so your own questions can look like questions to you.
+- **Tell you and the others apart (recommended):** give the app the meeting sound and your mic separately.
+  - **macOS:** install [BlackHole](https://github.com/ExistentialAudio/BlackHole) (`brew install --cask blackhole-2ch`,
+    then `sudo killall coreaudiod` or a restart), run `swift tools/make-meeting-output.swift` to create
+    *Meeting Copilot Output* (your speakers + BlackHole; use headphones instead with
+    `swift tools/make-meeting-output.swift "<headphones name>"`), choose it as the speaker in your meeting app
+    (set the volume there: the volume keys don't control a multi-output device), then run
     `uv run meeting-copilot --them-device BlackHole --me-device "MacBook Pro Microphone"`.
+    With laptop speakers the mic also hears the meeting; the echo filter (`echo_filter`, on by default)
+    drops mic lines that only repeat what the meeting audio just said, so only your own speech is labelled as you.
   - **Windows:** install [VB-CABLE](https://vb-audio.com/Cable/), set the meeting app's speaker to *CABLE Input*,
     turn on *Listen to this device* for CABLE Output in Sound settings so you still hear it, then run
     `uv run meeting-copilot --them-device "CABLE Output"`.

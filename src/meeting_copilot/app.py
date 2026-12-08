@@ -136,6 +136,19 @@ DISCUSS_PROMPT = ("Suggest what I should say now. Read the CURRENT DISCUSSION as
                   "fragment, a reaction or a side remark: answer the real point of the discussion, not just the last "
                   "line. If nobody asked anything, give my useful opinion or next step on that topic.")
 
+IDEA_PROMPT = ("Nobody asked me, but I want to add my own suggestion to the CURRENT DISCUSSION. Work out what "
+               "they are trying to solve or decide right now, then give me ONE strong, practical idea I can say out "
+               "loud: the concrete proposal first (for example \"What if we...\" or \"One idea: ...\"), then the main "
+               "reason or benefit, and the first step if it helps. Build on what was already said: do not repeat an "
+               "idea someone already gave; improve it or offer a better alternative, and name the trade-off if there "
+               "is a real one. Keep it short enough to say in about 15 seconds.")
+
+IDEA_ROUGH = ("Nobody asked me, but I want to suggest this in the CURRENT DISCUSSION. My rough idea (maybe in my "
+              "own language or broken English): {idea}\nTurn it into what I should say: keep my idea and its meaning, "
+              "make it clear and convincing for this discussion, add the main reason, and fix it only where it is "
+              "clearly wrong or missing something important (then say that briefly in the translation part). "
+              "Keep it short enough to say in about 15 seconds.")
+
 TURN_PROMPT = ("It's my turn to speak now. Read the CURRENT DISCUSSION as a whole and suggest what I should say: "
                "answer the most recent open question or request (to me or to the whole group). If nobody asked "
                "anything, give my short update or opinion on the topic they are discussing right now.")
@@ -870,6 +883,16 @@ class Copilot:
                         last = them[-1] if them else s.lines[-1].en
                         label = f'Answer · "{last[:110]}{"…" if len(last) > 110 else ""}"'
                         asyncio.create_task(self.suggest(s, DISCUSS_PROMPT, label=label))
+                elif data.get("type") == "idea":  # my own suggestion to the discussion, not an answer
+                    try:
+                        s = self.get_session(data.get("session") or self.session.id)
+                    except KeyError:
+                        continue
+                    rough = (data.get("text") or "").strip()
+                    if rough:
+                        asyncio.create_task(self.suggest(s, IDEA_ROUGH.format(idea=rough), label=f"💡 {rough}"))
+                    else:
+                        asyncio.create_task(self.suggest(s, IDEA_PROMPT, label="💡 My idea"))
                 elif data.get("type") == "say":  # typed line, for testing without audio
                     await self.add_text(data.get("who", "them"), data["text"], final=True)
         finally:

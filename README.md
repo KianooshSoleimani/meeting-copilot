@@ -42,6 +42,7 @@ Meeting Copilot is built for the person in the meeting, during the meeting:
 |---|---|
 | **Live translation** | Every line from the meeting, in English (small) and your language (large). Any target language: Persian, Arabic, Spanish, Turkish, Chinese, ... |
 | **My turn** | Press it (button or **Alt+Shift+A**) before you speak: it suggests what to say now, then answers each new question in the room, including ones to the whole group. Turns itself off after 3 quiet minutes. By default nothing is suggested outside your turn, so a busy meeting stays calm. |
+| **💡 My idea** | When others are discussing something and you want to propose an idea, press **💡 Idea** (or **Alt+Shift+I**): it suggests one concrete idea for the current topic that you can say as is or adjust. Type a rough idea first (in any language) and it turns that into what to say. |
 | **Always answer** | Optional: suggest an answer whenever someone asks *you* something by name. |
 | **Work brief** | Paste a summary of your recent work; answers about that work use its facts. |
 | **Prepare** | Notes for this meeting (status, numbers, expected questions, instructions such as "don't promise dates") and an "About me" profile used in every meeting. |
@@ -169,7 +170,7 @@ Your own lines (`me_device`) are transcribed for context only, never translated.
 4. On the meeting tab, click the extension icon or press **Alt+Shift+M**. Press again to hide.
 
 Drag the bar at the top to move it, the corner to resize, the slider for how see-through it is.
-In the panel: **▶ My turn** (also **Alt+Shift+A**), **Always** (answer whenever you are asked), **📋** (work brief),
+In the panel: **▶ My turn** (also **Alt+Shift+A**), **💡 Idea** (your own suggestion; also **Alt+Shift+I** on the full page), **Always** (answer whenever you are asked), **📋** (work brief),
 and **🎙** (Google Meet only: follow your microphone, so unmuting turns My turn on and muting turns it off).
 
 **Over any app (Zoom, Teams, Slack desktop):** `uv run meeting-copilot --glass` opens a frameless see-through

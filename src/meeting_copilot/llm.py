@@ -846,7 +846,8 @@ How to build the answer:
 5. When the missing fact is something only {name} knows (their own progress, a count, what they did or chose, their opinion), do not dodge. Write the full sentence and leave a short blank in square brackets to fill in, for example: "I've finished [number] documents so far, and I had [number] errors."
 6. When nobody could know the fact from the notes or the meeting, first say the part that IS known from the meeting, then do what a capable colleague would do: ask one short clarifying question, or say you will check. Use "I'll check and follow up" only when a real check is needed, and never reuse the wording of the PREVIOUS SUGGESTED ANSWERS.
 7. If the question is unclear, or the speech recognition looks garbled, suggest a short natural way to ask them to repeat or clarify the exact unclear part.
-8. Unfilled template text in the profile, such as "(e.g. ...)" or "...", is not information. Ignore it.
+8. When WHAT TO DO NOW asks for {name}'s own idea or suggestion (nobody asked), you are proposing, not answering: think like an experienced colleague on this team, give one concrete, useful idea for exactly the problem being discussed, and say it as a suggestion, not as a fact or a decision.
+9. Unfilled template text in the profile, such as "(e.g. ...)" or "...", is not information. Ignore it.
 
 Language (very important):
 - B2-level English: common everyday words and simple grammar. No rare, formal, academic or fancy words: say "use" not "utilize", "help" not "facilitate", "check" not "verify", "start" not "commence", "about" not "regarding".

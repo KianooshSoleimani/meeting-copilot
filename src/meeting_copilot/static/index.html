@@ -191,7 +191,7 @@
   html.overlay footer { padding: 6px 8px; gap: 6px; flex-wrap: nowrap; }
   html.overlay footer input { min-width: 0; padding: 6px 8px; font-size: 12px; background: rgba(0,0,0,.30); border-color: var(--line); }
   html.overlay footer input::placeholder { color: rgba(255,255,255,.55); }
-  html.overlay #suggestLast { padding: 6px 9px; font-size: 12px; white-space: nowrap; text-shadow: none; }
+  html.overlay #suggestLast, html.overlay #ideaBtn { padding: 6px 9px; font-size: 12px; white-space: nowrap; text-shadow: none; }
   html.overlay ::-webkit-scrollbar { width: 6px; }
   html.overlay ::-webkit-scrollbar-thumb { background: rgba(255,255,255,.25); border-radius: 3px; }
 
@@ -294,6 +294,7 @@ Instructions: keep answers short. Don't promise dates I haven't written here."><
 </main>
 <footer>
   <button class="primary" id="suggestLast" title="Suggest an answer to the last line (shortcut: Space)"><span class="full-only">Suggest answer to last line</span><span class="ov-only">Answer</span></button>
+  <button id="ideaBtn" title="My idea (Alt+Shift+I): suggest something I can propose in the current discussion. If you typed a rough idea in the box (Persian is fine), it is turned into what to say.">💡 <span class="full-only">My idea</span><span class="ov-only">Idea</span></button>
   <input id="box" placeholder="Type a question to get an answer…  (Shift+Enter: add as a spoken line, for testing)">
   <button id="ask">Suggest</button>
 </footer>
@@ -689,6 +690,12 @@ autosave($("profile"), $("profileSaved"), (v) => api("/api/profile", { method: "
 api("/api/profile").then((p) => $("profile").value = p.text);
 
 $("suggestLast").onclick = () => send({ type: "suggest", session: viewId });
+const sendIdea = () => {
+  const t = $("box").value.trim();
+  send({ type: "idea", session: viewId, text: t });
+  $("box").value = "";
+};
+$("ideaBtn").onclick = sendIdea;
 $("ask").onclick = () => { const t = $("box").value.trim(); if (t) { send({ type: "suggest", session: viewId, text: t }); $("box").value = ""; } };
 $("box").addEventListener("keydown", (e) => {
   if (e.key !== "Enter") return;
@@ -700,11 +707,12 @@ document.addEventListener("keydown", (e) => {
   const typing = ["INPUT", "TEXTAREA"].includes(document.activeElement?.tagName);
   if (e.code === "Space" && !typing) { e.preventDefault(); send({ type: "suggest", session: viewId }); }
   if (e.altKey && e.shiftKey && e.code === "KeyA") { e.preventDefault(); toggleTurn(); }
+  if (e.altKey && e.shiftKey && e.code === "KeyI") { e.preventDefault(); sendIdea(); }
 });
 
 /* ---------- overlay controls ---------- */
 if (OVERLAY) {
-  $("box").placeholder = "Ask for an answer…";
+  $("box").placeholder = "Question, or a rough idea + 💡…";
   const setGlass = (v) => {
     document.documentElement.style.setProperty("--glass", String(v / 100));
     // the Chrome extension blurs the page behind the panel: less opaque = less blur

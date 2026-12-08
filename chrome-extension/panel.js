@@ -238,6 +238,11 @@ chrome.storage.onChanged.addListener((c) => { if (c["mc-follow-mic"]) setMic(!!c
 $("micBtn").onclick = () => chrome.storage.local.set({ "mc-follow-mic": $("micBtn").getAttribute("aria-pressed") !== "true" });
 $("ansBar").onclick = () => setAnswersHidden(!document.body.classList.contains("anshide"));
 $("suggestLast").onclick = () => send({ type: "suggest", session: activeId });
+$("ideaBtn").onclick = () => {
+  const t = $("box").value.trim();
+  send({ type: "idea", session: activeId, text: t });
+  $("box").value = "";
+};
 $("box").addEventListener("keydown", (e) => {
   if (e.key !== "Enter") return;
   const t = $("box").value.trim(); if (!t) return;
